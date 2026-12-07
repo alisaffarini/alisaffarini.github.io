@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ali Saffarini — ES100 Design Review</title>
+<meta name="claude:search" content="A slide deck for an engineering design review about moving part of a robot control model onto custom FPGA hardware to save energy. Step through fifteen slides with the arrow keys or the on-screen buttons; charts, diagrams and short robot videos build up one step at a time. Also called a presentation or slideshow.">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="revisions.css">
+</head>
+<body>
+  <main id="stage" aria-label="ES100 design review slides">
+    <article class="slide title-slide active" data-slide="0">
+      <div class="title-rule"></div>
+      <p class="eyebrow">ES100 DESIGN REVIEW</p>
+      <h1>Making robots<br><em>consume less energy</em></h1>
+      <p class="title-sub">Custom hardware, implemented on an FPGA, for the part of a robot model that decides the robot's next actions</p>
+      <p class="author">Ali Saffarini<span class="advisor">S.B. Candidate in Electrical and Computer Engineering</span><span class="advisor">Advised by Prof. Flavio Calmon</span></p>
+    </article>
+
+    <article class="slide visual-slide" data-slide="1">
+      <header class="slide-head"><p class="eyebrow">THE APPLICATION</p><h2>What if a robot could take on everyday chores?</h2></header>
+      <div class="laundry-pair">
+        <figure class="laundry-panel"><img src="assets/human-laundry.jpg" alt="Person folding laundry at home"><figcaption>Today: a person folds laundry <small>RDNE Stock Project / Pexels</small></figcaption></figure>
+        <figure class="laundry-panel robot-video"><video id="laundry-video" src="assets/figure-laundry-preview.mp4" poster="assets/figure-preview-frame.png" muted loop autoplay playsinline preload="auto" controls aria-label="Figure robot folding a towel"></video><img class="video-poster" src="assets/figure-preview-frame.png" alt="Figure robot folding a towel"><figcaption>Emerging capability: a robot folds a towel <small>Figure AI demonstration</small></figcaption></figure>
+      </div>
+    </article>
+
+    <article class="slide workings-slide" data-slide="2">
+      <header class="slide-head"><p class="eyebrow">HOW THE ROBOT WORKS</p><h2>Every action needs sensing, computation, and movement.</h2></header>
+      <div class="workings-layout">
+        <div class="system-flow">
+          <div class="system-card sense"><img class="system-photo camera-photo" src="assets/sense-camera-crop.png" alt="Physical robot depth camera"><h3>Sense</h3><p>Cameras and joint sensors observe the scene.</p></div>
+          <div class="flow-arrow" aria-hidden="true">→</div>
+          <div class="system-card compute"><img class="system-photo" src="assets/decide-jetson.jpg" alt="NVIDIA Jetson embedded GPU board"><h3>Decide</h3><p>A model turns observations into action commands.</p><span class="target-chip">THIS PROJECT</span></div>
+          <div class="flow-arrow" aria-hidden="true">→</div>
+          <div class="system-card move"><img class="system-photo" src="assets/move-franka.jpg" alt="Physical Franka robot arm and gripper"><h3>Move</h3><p>Motors and grippers carry out the commands.</p></div>
+        </div>
+        <div class="battery-reveal" data-reveal="1"><div class="battery-line"></div><div class="battery-label">ONE SHARED BATTERY</div><div class="battery-body"><span class="battery-fill"></span></div><p>Sensing, computing, and movement share one supply. <b>On a small ground robot, an onboard computer can draw about 60% of it.</b><small>Tiwari et al., IROS 2018</small></p></div>
+      </div>
+    </article>
+
+    <article class="slide problem-slide" data-slide="3">
+      <header class="slide-head"><p class="eyebrow">THE PROBLEM</p><h2>Useful robot actions must fit a battery budget.</h2></header>
+      <div class="problem-statement">Battery-powered robots need to spend less energy deciding what to do, so they do more work on every charge, without responding more slowly or failing more tasks.<span class="problem-benefit">This work is useful for the people developing these robots and the end users who will rely on them.</span></div>
+      <div class="prior-content" data-reveal="1"><h3 class="prior-title">What has been tried?</h3>
+      <div class="prior-grid">
+        <div class="prior-card"><div class="prior-art photo-art"><img src="assets/nadia-tethered.jpg" alt="The Nadia humanoid robot in a laboratory with a thick bundle of hoses and cables running from its shoulders to the ceiling"></div><h4>External power in lab prototypes</h4><p>The Nadia humanoid (2022) is powered through an overhead tether.</p><small class="asset-source">Photo: IHMC, via IEEE Spectrum, 2022</small></div>
+        <div class="prior-card"><div class="prior-art paper-art"><img src="assets/vla-cpp-header.png" alt="Title and figure from the first page of the vla.cpp paper on VLA inference runtime optimization"></div><h4>Optimize the inference software</h4><p>Better runtimes and lower precision speed up robot models on existing processors.</p><small class="asset-source">Nguyen et al., vla.cpp, 2026</small></div>
+      </div>
+      <div class="shortfall-row"><div class="shortfall-strip" data-reveal="2"><b>Shortfall</b>The robot can only work within reach of its cable.</div><div class="shortfall-strip" data-reveal="3"><b>Shortfall</b>The model still runs on a general-purpose chip, such as an NVIDIA GPU, that draws a lot of power.</div></div>
+      </div>
+    </article>
+
+    <article class="slide model-slide" data-slide="4">
+      <header class="slide-head"><p class="eyebrow"><span class="h-a">INSIDE THE DECISION</span><span class="h-b">&nbsp;</span></p><h2><span class="h-a">How does a robot model choose an action?</span><span class="h-b">Move the repeated part to its own circuit.</span></h2></header>
+      <div class="model-overview reveal-zero">
+        <div class="input-stack"><span>Camera views</span><span>Robot state</span><span>Instruction</span></div>
+        <div class="big-arrow">→</div>
+        <div class="gpu-case"><span class="case-label">GPU CHIP</span><div class="model-box"><span>Robot model</span></div></div>
+        <div class="big-arrow">→</div>
+        <div class="output-stack"><span>Action commands</span><svg viewBox="0 0 125 100" aria-hidden="true"><path d="M7 92h104M30 90V63l33-32 28 27 16-24M62 32l-8-15M99 35l13-14M100 35l15 10"/></svg></div>
+      </div>
+      <div class="model-detail" data-reveal="1">
+        <img src="assets/model-detail-clean.svg" alt="A small GPU backbone produces scene keys and values. A short scene-context input feeds cross-attention inside the larger action expert. The expert refines actions ten times and returns robot commands.">
+        <img class="split-layer" src="assets/model-split-overlay.svg" alt="The same diagram with the backbone labelled Jetson GPU, the action expert labelled KV260 FPGA, and the connection between them labelled Ethernet.">
+      </div>
+    </article>
+
+    <article class="slide proposal-slide" data-slide="5">
+      <header class="slide-head"><p class="eyebrow">&nbsp;</p><h2>Put action generation on a dedicated circuit.</h2></header>
+      <figure class="cp1-figure"><img src="assets/system-diagram.svg" alt="CP1 diagram of the KV260 board. The board processor handles Ethernet and reads and writes board memory, which holds weights, features and action results. Inside the programmable logic, a controller steps through four blocks: transfer from memory, buffer weights and working values, calculate with multiply-add lanes, and update, with updated values returning to the buffer."></figure>
+      <div class="takeaway">Board memory holds the expert weights. The circuit moves small pieces into its buffers, calculates, and writes the actions back.</div>
+    </article>
+
+    <article class="slide specs-slide" data-slide="6">
+      <header class="slide-head"><p class="eyebrow">WHAT THE DESIGN MUST ACHIEVE</p><h2>Five tests connect the circuit to the robot.</h2></header>
+      <div class="spec-table" role="table" aria-label="Technical specifications and measurement methods">
+        <div class="spec-header" role="row"><span>Test</span><span>Target</span><span>How it is measured</span></div>
+        <div class="spec-row" data-spec="1" role="row"><b>1 · Expert energy</b><strong>≥20% less energy per action request</strong><span><em>Action expert only.</em> Power meter on each board's supply input, 100 samples per second, summed over each expert request.</span></div>
+        <div class="spec-row" data-spec="2" role="row"><b>2 · Total energy</b><strong>≥10% less at two requests per second</strong><span><em>Whole request.</em> Same meters on both boards, link traffic included, over five 10-minute runs.</span></div>
+        <div class="spec-row" data-spec="3" role="row"><b>3 · Expert time</b><strong>≥10% lower 95th-percentile time</strong><span><em>Action expert only.</em> Scene context in to actions out, timed by on-chip counters over 1,000 requests.</span></div>
+        <div class="spec-row" data-spec="4" role="row"><b>4 · Response time</b><strong>95th percentile ≤500 ms; no slower than GPU-only</strong><span><em>Whole request.</em> Camera image in to actions out, backbone and link included, over 1,000 requests.</span></div>
+        <div class="spec-row" data-spec="5" role="row"><b>5 · Task success</b><strong>≤5 percentage-point drop, with 95% confidence</strong><span><em>Whole task.</em> 1,500 simulated trials per system, run in pairs that start from an identical scene.</span></div>
+        <div class="spec-justification" aria-live="polite"><span>WHY THIS TARGET</span><p id="spec-note-text"></p></div>
+      </div>
+    </article>
+
+    <article class="slide setup2-slide" data-slide="7">
+      <header class="slide-head"><p class="eyebrow">EXPERIMENTAL SETUP</p><h2>Three choices make the comparison testable.</h2></header>
+      <div class="choice-grid">
+        <section class="choice-card" data-reveal="1"><p class="choice-kicker">ROBOT MODEL</p><h3>SmolVLA</h3><div class="split-bar"><i style="width:83.9%">Backbone · 507.5M weights</i><em style="width:16.1%"></em></div><p class="split-note">Action expert · 97.4M weights</p><table class="board-table cmp"><tr><th>Model</th><th>Action expert</th><th>Trade-off</th></tr><tr class="pick"><td>SmolVLA</td><td>32 layers, width 480</td><td>Runs open-source benchmarks</td></tr><tr><td>CogACT-Small</td><td>6 layers, width 384</td><td>Larger backbone, other benchmarks</td></tr><tr><td>VLA-JEPA</td><td>16 layers</td><td>Results not reproduced</td></tr><tr><td>π0.5</td><td>18 layers, width 1,024</td><td>More arithmetic</td></tr></table></section>
+        <section class="choice-card" data-reveal="2"><span class="ordered">Ordered</span><p class="choice-kicker">FPGA BOARD</p><h3>AMD KV260</h3><div class="split-bar mem"><em style="width:3.6%"></em><i style="width:96.4%">Board memory · 4 GB</i></div><p class="split-note">Expert weights · 146 MB</p><table class="board-table"><tr><th>Board</th><th>Chip</th><th>Price</th></tr><tr class="pick"><td>KV260</td><td>K26 · 1,248 multipliers</td><td>$249</td></tr><tr><td>KR260</td><td>K26 (same)</td><td>$349</td></tr></table></section>
+        <section class="choice-card" data-reveal="3"><p class="choice-kicker">BENCHMARK</p><h3>LIBERO</h3><p class="card-lead">A benchmark that runs a simulated robot arm through written instructions, such as "put the bowl on the plate".</p><p class="card-lead second">The simulator then checks automatically whether each task was completed.</p></section>
+      </div>
+      <div class="setup-below" data-reveal="4">
+        <figure class="setup-system"><figcaption>System architecture</figcaption><img src="assets/system-diagram.svg" alt="System diagram: the Jetson GPU runs the backbone and connects over Ethernet to the KV260 board, where a processor, board memory and the FPGA circuit generate the actions."></figure>
+
+      </div>
+      <div class="setup-tasks" data-reveal="5"><p>Eight benchmark tasks in simulation</p><div class="task-grid"><video src="assets/div-0.mp4" poster="assets/div-0-poster.png" style="background:#1b2224 url(assets/div-0-poster.png) center/cover" muted loop playsinline preload="auto"></video><video src="assets/div-1.mp4" poster="assets/div-1-poster.png" style="background:#1b2224 url(assets/div-1-poster.png) center/cover" muted loop playsinline preload="auto"></video><video src="assets/div-2.mp4" poster="assets/div-2-poster.png" style="background:#1b2224 url(assets/div-2-poster.png) center/cover" muted loop playsinline preload="auto"></video><video src="assets/div-3.mp4" poster="assets/div-3-poster.png" style="background:#1b2224 url(assets/div-3-poster.png) center/cover" muted loop playsinline preload="auto"></video><video src="assets/div-4.mp4" poster="assets/div-4-poster.png" style="background:#1b2224 url(assets/div-4-poster.png) center/cover" muted loop playsinline preload="auto"></video><video src="assets/div-5.mp4" poster="assets/div-5-poster.png" style="background:#1b2224 url(assets/div-5-poster.png) center/cover" muted loop playsinline preload="auto"></video><video src="assets/div-6.mp4" poster="assets/div-6-poster.png" style="background:#1b2224 url(assets/div-6-poster.png) center/cover" muted loop playsinline preload="auto"></video><video src="assets/div-7.mp4" poster="assets/div-7-poster.png" style="background:#1b2224 url(assets/div-7-poster.png) center/cover" muted loop playsinline preload="auto"></video></div><p class="proto-note"><b>Working prototype.</b> The model and benchmark run end to end successfully using the designed circuit on the FPGA.</p></div>
+    </article>
+
+    <article class="slide walk-slide" data-slide="8">
+      <header class="slide-head"><p class="eyebrow">DESIGN DECISIONS</p><h2>Three design decisions, each located in the system.</h2></header>
+      <div class="walk-stage">
+        <div class="walk-lens"><svg class="walk-diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1424 560" font-family="Helvetica Neue,Helvetica,Arial,sans-serif">
+<defs>
+<marker id="sd-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#27424d"/></marker>
+<marker id="sd-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2a8179"/></marker>
+<style>
+.sd-box{fill:#eaf2f4;stroke:#27424d;stroke-width:2}
+.sd-jet{fill:#e6edf3;stroke:#4a6a80;stroke-width:2.5}
+.sd-t{font-size:21px;font-weight:700;fill:#17232d;text-anchor:middle}
+.sd-s{font-size:16px;fill:#44585f;text-anchor:middle}
+.sd-l{font-size:14px;fill:#4a5f66;text-anchor:middle}
+.sd-cap{font-size:14px;font-weight:800;letter-spacing:1.6px}
+.sd-w{stroke:#27424d;stroke-width:3;fill:none}
+.sd-c{stroke:#2a8179;stroke-width:2;fill:none;stroke-dasharray:8 6}
+.sd-veil{fill:#fbfcfa;fill-opacity:.78;fill-rule:evenodd;opacity:0;transition:opacity .45s}
+.sd-hl{fill:none;stroke:#d9822b;stroke-width:4;stroke-dasharray:12 7;opacity:0;transition:opacity .45s}
+.sd-badge{opacity:0;transition:opacity .45s}
+.sd-badge rect{fill:#177f74}
+.sd-badge text{font-size:15px;font-weight:800;fill:#fff;text-anchor:middle}
+</style>
+</defs>
+<rect x="282" y="14" width="1134" height="536" rx="16" fill="#f7faf9" stroke="#6d8790" stroke-width="2" stroke-dasharray="10 7"/>
+<rect x="300" y="2" width="132" height="24" rx="5" fill="#4a6a80"/><text x="366" y="19" class="sd-cap" fill="#fff" text-anchor="middle">KV260 BOARD</text>
+<rect x="545" y="50" width="855" height="484" rx="12" fill="#f1f8f6" stroke="#168185" stroke-width="2.5"/>
+<text x="566" y="76" class="sd-cap" fill="#168185">PROGRAMMABLE LOGIC (FPGA)</text>
+
+<rect class="sd-jet" x="8" y="60" width="160" height="110" rx="10"/>
+<text class="sd-t" x="88" y="108">Jetson GPU</text><text class="sd-s" x="88" y="134">Backbone</text>
+<path class="sd-w" d="M168 100H296" marker-end="url(#sd-a)"/>
+<path class="sd-w" d="M300 132H172" marker-end="url(#sd-a)"/>
+<text class="sd-l" x="234" y="86" font-weight="700">Ethernet</text>
+<text class="sd-l" x="234" y="156">actions back</text>
+
+<rect class="sd-box" x="300" y="60" width="200" height="110" rx="10"/>
+<text class="sd-t" x="400" y="108">Board processor</text><text class="sd-s" x="400" y="134">Handles Ethernet</text>
+<path class="sd-w" d="M400 174V296" marker-start="url(#sd-a)" marker-end="url(#sd-a)"/>
+<text class="sd-l" x="350" y="240">read / write</text>
+<rect class="sd-box" x="300" y="300" width="200" height="120" rx="10"/>
+<text class="sd-t" x="400" y="340">Board memory</text><text class="sd-s" x="400" y="366">Weights, scene context,</text><text class="sd-s" x="400" y="388">action results</text>
+
+<rect class="sd-box" x="830" y="84" width="330" height="84" rx="10"/>
+<text class="sd-t" x="995" y="120">Controller</text><text class="sd-s" x="995" y="146">Chooses layer and refinement step</text>
+<path class="sd-c" d="M504 115H826" marker-start="url(#sd-g)" marker-end="url(#sd-g)"/>
+<text class="sd-l" x="665" y="104">start / done</text>
+<path class="sd-c" d="M995 168V232M670 232H1190"/>
+<path class="sd-c" d="M670 232V301" marker-end="url(#sd-g)"/>
+<path class="sd-c" d="M960 232V301" marker-end="url(#sd-g)"/>
+<path class="sd-c" d="M1190 232V286" marker-end="url(#sd-g)"/>
+<text class="sd-l" x="815" y="222">timing and step control</text>
+
+<rect class="sd-box" x="570" y="305" width="200" height="110" rx="10"/>
+<text class="sd-t" x="670" y="342">1 · Transfer</text><text class="sd-s" x="670" y="368">Reads and writes</text><text class="sd-s" x="670" y="390">board memory</text>
+<rect class="sd-box" x="850" y="305" width="220" height="110" rx="10"/>
+<text class="sd-t" x="960" y="342">2 · Buffer</text><text class="sd-s" x="960" y="368">Weights and</text><text class="sd-s" x="960" y="390">working values</text>
+<rect class="sd-box" x="1150" y="290" width="225" height="95" rx="10"/>
+<text class="sd-t" x="1262" y="331">3 · Calculate</text><text class="sd-s" x="1262" y="358">Multiply-add lanes</text>
+<rect class="sd-box" x="1150" y="425" width="225" height="90" rx="10"/>
+<text class="sd-t" x="1262" y="464">4 · Update</text><text class="sd-s" x="1262" y="490">Other expert steps</text>
+<path class="sd-w" d="M504 360H566" marker-start="url(#sd-a)" marker-end="url(#sd-a)"/>
+<path class="sd-w" d="M774 360H846" marker-start="url(#sd-a)" marker-end="url(#sd-a)"/>
+<path class="sd-w" d="M1074 345H1146" marker-start="url(#sd-a)" marker-end="url(#sd-a)"/>
+<path class="sd-w" d="M1262 385V421" marker-end="url(#sd-a)"/>
+<path class="sd-w" d="M1150 472H1030V419" marker-end="url(#sd-a)"/>
+<text class="sd-l" x="1090" y="494">updated values</text>
+
+<path class="sd-veil sd-v1" d="M0 0H1424V560H0ZM288 288H512V432H288Z"/>
+<path class="sd-veil sd-v2" d="M0 0H1424V560H0ZM558 293H1082V427H558Z"/>
+<path class="sd-veil sd-v3" d="M0 0H1424V560H0ZM1138 278H1387V397H1138Z"/>
+<rect class="sd-hl sd-h1" x="288" y="288" width="224" height="144" rx="12"/>
+<rect class="sd-hl sd-h2" x="558" y="293" width="524" height="134" rx="12"/>
+<rect class="sd-hl sd-h3" x="1138" y="278" width="249" height="119" rx="12"/>
+<g class="sd-badge sd-b1"><rect x="315" y="436" width="170" height="28" rx="14"/><text x="400" y="455">✓ 12-bit weights</text></g>
+<g class="sd-badge sd-b2"><rect x="790" y="431" width="220" height="28" rx="14"/><text x="900" y="450">✓ two weight buffers</text></g>
+<g class="sd-badge sd-b3"><rect x="1212" y="250" width="176" height="28" rx="14"/><text x="1300" y="269">✓ 15 × 28 bank</text></g>
+</svg>
+</div>
+        <section class="walk-panel" data-d="1">
+          <p class="walk-kicker">DECISION 1 · NUMBER PRECISION</p><h3>How many bits does each weight get?</h3>
+          <div class="walk-block" data-sub="1"><div class="appr n3"><div class="appr-card "><span>A</span><b>8 bits</b><p>Half the data of 16 bits and the smallest multipliers. Largest rounding error.</p></div><div class="appr-card pick"><span>B</span><b>12 bits</b><p>A quarter less data than 16 bits. Moderate rounding error.</p></div><div class="appr-card "><span>C</span><b>16 bits</b><p>Closest to the original model. Most data to store, move and multiply.</p></div></div></div>
+          <div class="walk-block" data-sub="2"><svg class="tchart" viewBox="0 0 744 250" font-family="Helvetica Neue,Helvetica,Arial,sans-serif">
+<text x="0" y="16" font-size="15" font-weight="800" fill="#3a6e77" letter-spacing="1">ACTION ERROR</text>
+<text x="400" y="16" font-size="15" font-weight="800" fill="#3a6e77" letter-spacing="1">WEIGHT DATA TO STORE AND READ</text>
+<path d="M60 40V206H340" fill="none" stroke="#6d8286" stroke-width="1.5"/>
+<g stroke="#dfe7e6" stroke-width="1"><path d="M60 136.0H340M60 66.0H340"/></g>
+<g font-size="12.5" fill="#52666d" text-anchor="end"><text x="52" y="210.0">0.1%</text><text x="52" y="140.0">1%</text><text x="52" y="70.0">10%</text></g>
+<path d="M110 62.6L200 148.6L290 191.7" fill="none" stroke="#5d7379" stroke-width="2.5"/>
+<circle cx="110" cy="62.6" r="8" fill="#b9564f"/><text x="124" y="67.6" font-size="16" font-weight="800" fill="#8f3f3a">11.2%</text>
+<circle cx="200" cy="148.6" r="10" fill="#177f74" stroke="#0f5a52" stroke-width="3"/><text x="216" y="142.6" font-size="16" font-weight="800" fill="#126b62">0.66%</text>
+<circle cx="290" cy="191.7" r="8" fill="#8c9ba5"/><text x="290" y="177.7" font-size="16" font-weight="800" fill="#4a5f6b" text-anchor="middle">0.16%</text>
+<g font-size="14" font-weight="700" text-anchor="middle" fill="#3a5a63"><text x="110" y="226">8 bits</text><text x="200" y="226">12 bits</text><text x="290" y="226">16 bits</text></g>
+<path d="M440 206H730" stroke="#6d8286" stroke-width="1.5"/>
+<rect x="470" y="128.4" width="62" height="77.6" fill="#b9564f"/><text x="501" y="120.4" font-size="16" font-weight="800" fill="#8f3f3a" text-anchor="middle">97 MB</text>
+<rect x="556" y="89.2" width="62" height="116.8" fill="#177f74"/><text x="587" y="81.2" font-size="16" font-weight="800" fill="#126b62" text-anchor="middle">146 MB</text>
+<rect x="642" y="50.0" width="62" height="156.0" fill="#8c9ba5"/><text x="673" y="42.0" font-size="16" font-weight="800" fill="#4a5f6b" text-anchor="middle">195 MB</text>
+<g font-size="14" font-weight="700" text-anchor="middle" fill="#3a5a63"><text x="501" y="226">8 bits</text><text x="587" y="226">12 bits</text><text x="673" y="226">16 bits</text></g>
+</svg></div>
+          <div class="walk-verdict" data-sub="3"><b>Chosen: B, 12 bits.</b> It stores 25% less data than 16 bits and adds only 0.5 percentage points of error, and the simulated task still completes. At 8 bits the error is 17 times higher than at 12 bits.</div>
+        </section>
+        <section class="walk-panel" data-d="2">
+          <p class="walk-kicker">DECISION 2 · WEIGHT BUFFERING</p><h3>How do the weights reach the calculation bank?</h3>
+          <div class="walk-block" data-sub="1"><div class="appr n2"><div class="appr-card "><span>A</span><b>One buffer: load, then calculate</b><svg class="ill" viewBox="0 0 360 50" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="12" font-weight="700" text-anchor="middle"><rect x="0" y="9" width="96" height="32" rx="4" fill="#eef2f1" stroke="#8c9ba5" stroke-width="1.5"/><text x="48.0" y="29.0" fill="#33474f">Board memory</text><path d="M96 25H116" stroke="#52666d" stroke-width="2"/><path d="M122 25l-7 -4v8z" fill="#52666d"/><rect x="122" y="9" width="96" height="32" rx="4" fill="#e4e9eb" stroke="#8c9ba5" stroke-width="1.5"/><text x="170.0" y="29.0" fill="#33474f">one buffer</text><path d="M218 25H238" stroke="#52666d" stroke-width="2"/><path d="M244 25l-7 -4v8z" fill="#52666d"/><rect x="244" y="9" width="116" height="32" rx="4" fill="#243d47" stroke="#243d47" stroke-width="1.5"/><text x="302.0" y="29.0" fill="#ffffff">Calculation bank</text></svg><p>A 20 KB slice of weights is loaded and used for all 50 predicted actions. The arithmetic then waits while it is replaced.</p></div><div class="appr-card pick"><span>B</span><b>Two buffers: load while calculating</b><svg class="ill" viewBox="0 0 360 50" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="12" font-weight="700" text-anchor="middle"><rect x="0" y="9" width="96" height="32" rx="4" fill="#eef2f1" stroke="#8c9ba5" stroke-width="1.5"/><text x="48.0" y="29.0" fill="#33474f">Board memory</text><path d="M96 14H116" stroke="#52666d" stroke-width="2"/><path d="M122 14l-7 -4v8z" fill="#52666d"/><rect x="122" y="2" width="96" height="21" rx="4" fill="#f6e3e0" stroke="#c98a84" stroke-width="1.5"/><text x="170.0" y="16.5" fill="#7d2c27">loading next</text><rect x="122" y="27" width="96" height="21" rx="4" fill="#d9efea" stroke="#177f74" stroke-width="1.5"/><text x="170.0" y="41.5" fill="#126b62">in use</text><path d="M218 38H238" stroke="#177f74" stroke-width="2"/><path d="M244 38l-7 -4v8z" fill="#177f74"/><rect x="244" y="9" width="116" height="32" rx="4" fill="#243d47" stroke="#243d47" stroke-width="1.5"/><text x="302.0" y="29.0" fill="#ffffff">Calculation bank</text></svg><p>The next slice loads into the second buffer while the first is in use, then the two swap.</p></div></div></div>
+          <div class="walk-block" data-sub="2"><svg class="tchart" viewBox="0 0 744 232" font-family="Helvetica Neue,Helvetica,Arial,sans-serif">
+<text x="0" y="16" font-size="15" font-weight="800" fill="#3a6e77" letter-spacing="1">EXPERT TIME AGAINST READ SPEED</text>
+<text x="420" y="16" font-size="15" font-weight="800" fill="#3a6e77" letter-spacing="1">NUMBER OF BUFFERS</text>
+<path d="M64 34V190H354.0" fill="none" stroke="#6d8286" stroke-width="1.5"/>
+<path d="M64 100.0H354.0M64 40.0H354.0" stroke="#dbe3e1" stroke-width="1"/>
+<g font-size="12.5" fill="#52666d" text-anchor="end"><text x="56" y="164.0">400 ms</text><text x="56" y="104.0">600 ms</text><text x="56" y="44.0">800 ms</text></g>
+<g font-size="12.5" fill="#52666d" text-anchor="middle"><text x="64.0" y="207">25%</text><text x="160.7" y="207">50%</text><text x="257.3" y="207">75%</text><text x="354.0" y="207">100%</text></g>
+<text x="209" y="227" font-size="12.5" font-weight="700" fill="#52666d" text-anchor="middle">Memory read speed, as a share of the maximum 19.2 GB/s</text>
+<polyline points="64.0,54.7 75.6,64.5 87.2,72.4 98.8,78.8 110.4,84.3 122.0,88.9 133.6,92.9 145.2,96.3 156.8,99.4 168.4,102.1 180.0,104.4 191.6,106.6 203.2,108.5 214.8,110.3 226.4,111.9 238.0,113.3 249.6,114.7 261.2,115.9 272.8,117.0 284.4,118.1 296.0,119.1 307.6,120.0 319.2,120.8 330.8,121.6 342.4,122.4 354.0,123.1 354.0,123.1" fill="none" stroke="#8c9ba5" stroke-width="3.5"/>
+<path d="M64.0 145.9H354.0" stroke="#177f74" stroke-width="4"/>
+<circle cx="354.0" cy="123.1" r="6" fill="#8c9ba5"/><circle cx="160.7" cy="100.3" r="8" fill="#4a5f6b"/><circle cx="354.0" cy="145.9" r="7" fill="#177f74"/>
+<g font-weight="800"><text x="170.7" y="88.3" font-size="15" fill="#4a5f6b">A · 599 ms</text><text x="342.0" y="139.6" font-size="12.5" fill="#6b7a82" text-anchor="end">523 ms at maximum speed, still slower</text><text x="72" y="164.9" font-size="15" fill="#126b62">B · 447 ms at any speed</text></g>
+<text x="420" y="54" font-size="18" font-weight="800" fill="#4a5f6b">1</text><rect x="446" y="36" width="128" height="26" rx="4" fill="#e4e9eb" stroke="#8c9ba5" stroke-width="1.5"/><text x="510.0" y="53.5" font-size="12" font-weight="700" fill="#33474f" text-anchor="middle">loads, then is used</text><text x="586" y="53.5" font-size="12.5" font-weight="700" fill="#b3463f">arithmetic waits</text><text x="446" y="80" font-size="13" font-weight="800" fill="#4a5f6b">38 memory blocks · 599 ms</text><text x="420" y="116" font-size="18" font-weight="800" fill="#126b62">2</text><rect x="446" y="98" width="66" height="26" rx="4" fill="#d9efea" stroke="#177f74" stroke-width="1.5"/><text x="479.0" y="115.5" font-size="12" font-weight="700" fill="#126b62" text-anchor="middle">in use</text><path d="M519 111H551" stroke="#33474f" stroke-width="1.6" stroke-dasharray="4 3"/><path d="M513 111l7 -4v8zM557 111l-7 -4v8z" fill="#33474f"/><text x="535.0" y="103" font-size="11.5" font-weight="700" fill="#33474f" text-anchor="middle">swap</text><rect x="558" y="98" width="66" height="26" rx="4" fill="#f6e3e0" stroke="#c98a84" stroke-width="1.5"/><text x="591.0" y="115.5" font-size="12" font-weight="700" fill="#7d2c27" text-anchor="middle">loading</text><text x="446" y="142" font-size="13" font-weight="800" fill="#126b62">76 memory blocks · 447 ms</text><text x="420" y="178" font-size="18" font-weight="800" fill="#8c9ba5">3</text><rect x="446" y="160" width="66" height="26" rx="4" fill="#d9efea" stroke="#177f74" stroke-width="1.5"/><text x="479.0" y="177.5" font-size="12" font-weight="700" fill="#126b62" text-anchor="middle">in use</text><path d="M519 173H551" stroke="#33474f" stroke-width="1.6" stroke-dasharray="4 3"/><path d="M513 173l7 -4v8zM557 173l-7 -4v8z" fill="#33474f"/><text x="535.0" y="165" font-size="11.5" font-weight="700" fill="#33474f" text-anchor="middle">swap</text><rect x="558" y="160" width="66" height="26" rx="4" fill="#f6e3e0" stroke="#c98a84" stroke-width="1.5"/><text x="591.0" y="177.5" font-size="12" font-weight="700" fill="#7d2c27" text-anchor="middle">loading</text><rect x="670" y="160" width="66" height="26" rx="4" fill="#fbfbfa" stroke="#b4bfc4" stroke-width="1.5" stroke-dasharray="4 3"/><text x="703.0" y="177.5" font-size="12" font-weight="700" fill="#8c9ba5" text-anchor="middle">idle</text><text x="446" y="204" font-size="13" font-weight="800" fill="#7d8c94">114 memory blocks · 447 ms, no faster</text>
+<text x="420" y="227" font-size="12.5" fill="#52666d">The chip has 208 memory blocks.</text>
+</svg></div>
+          <div class="walk-verdict" data-sub="3"><b>Chosen: B, two buffers.</b> The second buffer costs 38 more memory blocks, which is 18% of the chip's memory. In return the arithmetic never waits, which saves 152 ms per request when board memory reads at half its maximum speed. A third buffer would save no more time.</div>
+        </section>
+        <section class="walk-panel" data-d="3">
+          <p class="walk-kicker">DECISION 3 · SIZE OF THE CALCULATION BANK</p><h3>How much of the chip goes to parallel arithmetic?</h3>
+          <div class="walk-block" data-sub="1"><div class="appr n4"><div class="appr-card "><span>A</span><b>8 units × 24 rows</b><p><b>885 ms</b> per request<br><b>53%</b> of multipliers</p></div><div class="appr-card "><span>B</span><b>15 units × 24 rows</b><p><b>472 ms</b> per request<br><b>72%</b> of multipliers</p></div><div class="appr-card pick"><span>C</span><b>15 units × 28 rows</b><p><b>447 ms</b> per request<br><b>77%</b> of multipliers</p></div><div class="appr-card "><span>D</span><b>15 units × 40 rows</b><p><b>447 ms</b> per request<br><b>92%</b> of multipliers</p></div></div></div>
+          <div class="walk-block" data-sub="2"><svg class="tchart" viewBox="0 0 744 292" font-family="Helvetica Neue,Helvetica,Arial,sans-serif">
+<text x="0" y="16" font-size="15" font-weight="800" fill="#3a6e77" letter-spacing="1">EXPERT TIME PER REQUEST AGAINST MULTIPLIERS USED</text>
+<path d="M90 34V226H650.0" fill="none" stroke="#6d8286" stroke-width="1.5"/>
+<path d="M650.0 34V226" stroke="#b3463f" stroke-width="2"/><text x="656.0" y="48" font-size="13" font-weight="700" fill="#b3463f">chip full</text>
+<g font-size="13" fill="#52666d" text-anchor="end"><text x="82" y="230">0</text><text x="82" y="135.0">500 ms</text><text x="82" y="40.0">1,000 ms</text></g>
+<path d="M90 131.0H650.0M90 36.0H650.0" stroke="#dbe3e1" stroke-width="1"/>
+<g font-size="13" fill="#52666d" text-anchor="middle"><text x="90" y="246">0</text><text x="230.0" y="246">25%</text><text x="370.0" y="246">50%</text><text x="510.0" y="246">75%</text><text x="650.0" y="246">100%</text></g>
+<text x="370" y="274" font-size="13" font-weight="700" fill="#52666d" text-anchor="middle">Share of the chip's 1,248 multipliers used</text>
+<path d="M386.8 57.8L493.2 136.3L521.2 141.1L605.2 141.1" fill="none" stroke="#5f7379" stroke-width="2.5"/>
+<circle cx="386.8" cy="57.8" r="10" fill="#b9534b"/>
+<circle cx="493.2" cy="136.3" r="10" fill="#8c9ba5"/>
+<circle cx="605.2" cy="141.1" r="10" fill="#8c9ba5"/>
+<circle cx="521.2" cy="141.1" r="13" fill="#177f74" stroke="#0f5a52" stroke-width="4"/>
+<text x="404.8" y="63.8" font-size="17" font-weight="800" fill="#a23b34">A · 885 ms</text>
+<text x="477.2" y="144.3" font-size="17" font-weight="800" fill="#4a5f6b" text-anchor="end">B · 472 ms</text>
+<text x="521.2" y="181.1" font-size="17" font-weight="800" fill="#126b62" text-anchor="middle">C · 447 ms</text>
+<text x="613.2" y="121.1" font-size="17" font-weight="800" fill="#4a5f6b" text-anchor="end">D · 447 ms</text>
+</svg></div>
+          <div class="walk-verdict" data-sub="3"><b>Chosen: C.</b> With 28 rows the matrix step is no longer the slowest step. Compared with B, it uses 62 more multipliers (5% of the chip) and removes 25 ms and 0.19 J from each request, which is a quarter of the 20% energy target. D uses 187 more multipliers and saves no time.</div>
+        </section>
+      </div>
+    </article>
+
+
+
+    <article class="slide compare-slide" data-slide="9">
+      <header class="slide-head"><p class="eyebrow">CURRENT STANDING</p><h2>Proposed design against the GPU-only baseline.</h2></header>
+      <div class="score-layout v2">
+        <div class="score-videos">
+          <figure><video src="assets/run-trained.mp4" poster="assets/run-trained-poster.png" style="background:#1b2224 url(assets/run-trained-poster.png) center/cover" muted loop playsinline preload="auto"></video><figcaption>GPU baseline</figcaption></figure>
+          <figure><video src="assets/run-rtl.mp4" poster="assets/run-rtl-poster.png" style="background:#1b2224 url(assets/run-rtl-poster.png) center/cover" muted loop playsinline preload="auto"></video><figcaption>Custom circuit</figcaption></figure>
+          <p class="score-check"><b>2,640 of 2,640</b> circuit checks match exactly. Task completed in 78 steps.</p>
+        </div>
+        <div>
+        <table class="score">
+          <tr><th>Per request</th><th>Baseline<small>Jetson GPU only</small></th><th>Proposed<small>Jetson + FPGA</small></th><th>Change</th><th>Target</th><th></th></tr>
+          <tr data-reveal="1"><td>Expert time</td><td>323 ms</td><td>447 ms</td><td class="bad">38% slower</td><td>≥10% faster</td><td><i class="no">Not met</i></td></tr>
+          <tr data-reveal="2"><td>Expert energy</td><td>4.8 to 8.1 J</td><td>3.4 J</td><td class="good">31% to 58% less</td><td>≥20% less</td><td><i class="yes">Met</i></td></tr>
+          <tr data-reveal="3"><td>Response time</td><td>567 ms</td><td>691 ms</td><td class="bad">22% slower</td><td>≤500 ms</td><td><i class="no">Not met</i></td></tr>
+          <tr data-reveal="4"><td>Total energy</td><td>8.5 to 14.2 J</td><td>8.8 to 11.3 J</td><td class="mid">4% more to 20% less</td><td>≥10% less</td><td><i class="open">Undecided</i></td></tr>
+          <tr data-reveal="5"><td>Task success</td><td>68%</td><td>70%</td><td class="good">2 points higher</td><td>≤5 points lower</td><td><i class="yes">Met</i></td></tr>
+        </table>
+        </div>
+      </div>
+    </article>
+
+    <article class="slide table-slide open" data-slide="10">
+      <header class="slide-head"><p class="eyebrow">NEXT DESIGN DECISIONS</p><h2>Open decisions aimed at the targets not yet met.</h2></header>
+      <table class="dtable od">
+        <tr><th>Open question</th><th>Options</th><th>Trade-off</th><th>How it will be decided</th></tr>
+        <tr><td>Scoring and weighting in attention</td><td>Two specialized units, or one shared unit</td><td>Speed against chip area</td><td>Place both versions with the chip tools and compare area and timing</td></tr>
+        <tr><td>Clock speed</td><td>200 MHz now, or higher</td><td>Speed against power and timing errors</td><td>Raise the clock until the placed circuit no longer meets timing</td></tr>
+        <tr><td>Where the scene context is kept</td><td>Board memory, or on-chip memory</td><td>Read rate against on-chip memory (35 to 56 of 208 memory blocks)</td><td>Memory model, then the read rate measured on the board</td></tr>
+        <tr><td>Slice size and order of work</td><td>Rows per slice, layer-first or token-first</td><td>Buffer size against memory read rate</td><td>Sweep of the memory model</td></tr>
+        <tr><td>Memory read schedule</td><td>Burst length and ordering</td><td>Read rate against control logic</td><td>Read rate measured on the board</td></tr>
+      </table>
+    </article>
+
+    <article class="slide plan-slide" data-slide="11">
+      <header class="slide-head"><p class="eyebrow">REMAINING WORK</p><h2>Design and measurements complete by January 31.</h2></header>
+      <div class="plan-chart">
+        <div class="plan-months"><span style="left:0">Dec</span><span style="left:230.6px">Jan</span><span style="left:516.5px">Feb</span><span style="left:774.8px">Mar</span><span style="left:1060.7px">Apr</span></div>
+        <div class="plan-row"><div class="plan-name"><b>Iterate on the design</b><span>Attention speed and clock speed. Each change is re-verified in circuit simulation.</span></div><div class="plan-track"><i style="left:0px;width:507px">Design iteration</i></div></div>
+        <div class="plan-row"><div class="plan-name"><b>Run more benchmarks</b><span>All 40 LIBERO tasks with paired trials, then other simulated robots.</span></div><div class="plan-track"><i style="left:0px;width:507px">Benchmarks</i></div></div>
+        <div class="plan-row"><div class="plan-name"><b>Connect the two boards</b><span>Jetson and KV260 linked over Ethernet, one request end to end, then full tasks.</span></div><div class="plan-track"><i style="left:120px;width:270px">Integration</i></div></div>
+        <div class="plan-row key"><div class="plan-name"><b>Profile power and latency</b><span>Both boards and the communication between them: 1,000 timed requests, five 10-minute energy runs.</span></div><div class="plan-track"><i style="left:300px;width:207px">Profiling</i><u style="left:507px;width:563px">Margin and thesis writing</u></div></div>
+        <div class="plan-due" style="left:861px"></div>
+        <p class="plan-limit"><b>Limitation.</b> Time and energy remain estimates until the complete circuit is placed on the chip and the board is measured.</p>
+        <div class="plan-miles"><span style="left:0">Design review<br>Dec 7</span><span style="left:507px">Checkpoint 2<br>Jan 31</span><span style="left:765.6px">Thesis draft<br>Feb 28</span><span style="left:1070px">Final thesis<br>Apr 2</span></div>
+      </div>
+    </article>
+
+    <article class="slide refs-slide backup-slide" data-slide="12">
+      <header class="slide-head"><p class="eyebrow">REFERENCES</p><h2>References.</h2></header>
+      <ol class="refs">
+        <li>M. Shukor et al., "SmolVLA: A Vision-Language-Action Model for Affordable and Efficient Robotics," arXiv:2506.01844, 2025.</li>
+        <li>B. Liu et al., "LIBERO: Benchmarking Knowledge Transfer for Lifelong Robot Learning," arXiv:2306.03310, 2023.</li>
+        <li>K. D. Nguyen et al., "vla.cpp: A Unified Inference Runtime for Vision-Language-Action Models," arXiv:2606.08094, 2026.</li>
+        <li>Z. Ning et al., "Power Consumption Benchmark for Embedded AI Inference," IADIS, 2024, pp. 355–360.</li>
+        <li>AMD, "Kria K26 SOM Data Sheet," DS987, rev. 1.6, Mar. 2026.</li>
+        <li>AMD, "Kria KV260 Vision AI Starter Kit," product specifications and pricing, accessed Dec. 6, 2026.</li>
+        <li>Hugging Face, "SmolVLA LIBERO" model checkpoint, revision 6721902.</li>
+        <li>Hugging Face, "LeRobot: SmolVLA implementation," source code, revision e0d5021.</li>
+        <li>NVIDIA, "Jetson Orin Nano Series," Jetson Linux Developer Guide, release 36.4.4, power management.</li>
+        <li>Figure AI, "Helix Learns to Fold Laundry," video, Aug. 12, 2025.</li>
+        <li>E. Ackerman, "IHMC's Nadia Is a Versatile Humanoid Teammate," IEEE Spectrum, Oct. 5, 2022 (photograph: IHMC).</li>
+        <li>Images: RDNE Stock Project (Pexels); Intel RealSense D435; NVIDIA Jetson Orin Nano; Franka Emika arm (Ims, CC BY-SA 4.0).</li>
+      </ol>
+    </article>
+
+    <article class="slide table-slide" data-slide="13">
+      <header class="slide-head"><p class="eyebrow">BACKUP · DESIGN DECISIONS</p><h2>Further decisions already made.</h2></header>
+      <table class="dtable">
+        <tr><th>Decision</th><th>Approaches compared</th><th>Chosen</th><th>Deciding result</th><th>Test</th></tr>
+        <tr><td>Scene context sent over the link</td><td>16-bit values as trained, or 8-bit values with a scale per channel</td><td>8-bit with scales</td><td>6.10 MB falls to 3.13 MB per request. Success 70% against 68% over 129 paired trials.</td><td class="sp">2 · Total energy<br>4 · Response time</td></tr>
+        <tr><td>Size of each weight load</td><td>One 20 KB slice, or larger loads</td><td>One slice</td><td>A slice is all the 28-row bank can use at once. Larger loads move the same 146 MB per pass and save no time.</td><td class="sp">3 · Expert time</td></tr>
+        <tr><td>Number scale</td><td>One for the whole circuit, or one per layer</td><td>One per layer</td><td>Clipped values fall from 21.7% to 0% with a 192-byte table.</td><td class="sp">5 · Task success</td></tr>
+        <tr><td>Division inside attention</td><td>1, 4, 8 or 16 clock cycles</td><td>8 cycles</td><td>Fastest version that meets the 200 MHz clock. The 4-cycle version misses by 0.6 ns.</td><td class="sp">3 · Expert time</td></tr>
+        <tr><td>Adding 16 products</td><td>Chain of adders, or balanced tree</td><td>Balanced tree</td><td>Timing margin goes from −13.5 ns to +0.2 ns.</td><td class="sp">3 · Expert time</td></tr>
+        <tr><td>Normalization step</td><td>One unit per layer, or one shared unit</td><td>One shared unit</td><td>Per-layer copies would need 220% of the chip's logic.</td><td class="sp">Chip capacity</td></tr>
+        <tr><td>Actions run per request</td><td>1, 5 or 10</td><td>10</td><td>Success 68%, 66%, 64%. Ten gives the circuit 500 ms per request.</td><td class="sp">4 · Response time<br>5 · Task success</td></tr>
+      </table>
+    </article>
+
+    <article class="slide table-slide backup-slide" data-slide="14">
+      <header class="slide-head"><p class="eyebrow">BACKUP · BUDGET AND TOOLS</p><h2>Planned budget and build tools.</h2></header>
+      <div class="two-tables">
+        <table class="dtable"><tr><th>Item</th><th>Allowance</th><th>Basis and access status</th></tr>
+          <tr><td>KV260 and power supply</td><td>$320</td><td>Board advertised at $249; reserve for supply and pricing variation</td></tr>
+          <tr><td>Storage and network cables</td><td>$40</td><td>Existing equipment reused where possible</td></tr>
+          <tr><td>Measurement accessories</td><td>$40</td><td>Leads and connections; logging instrument assumed borrowed</td></tr>
+          <tr><td>Tax, shipping, contingency</td><td>$100</td><td>Buffer for sourcing changes</td></tr>
+          <tr><td>Total planned course expenditure</td><td>$500</td><td>Up to $300 additional personal funding may be available</td></tr></table>
+        <table class="dtable"><tr><th>Tool or skill</th><th>Status</th></tr>
+          <tr><td>PyTorch, LeRobot, LIBERO</td><td>In use: benchmark episodes run</td></tr>
+          <tr><td>Circuit simulation (Verilator)</td><td>In use: 2,640 checks on a full episode</td></tr>
+          <tr><td>AMD Vivado chip tools</td><td>In use: partial circuits placed for the K26 chip</td></tr>
+          <tr><td>Board power measurement</td><td>To do</td></tr></table>
+      </div>
+    </article>
+  </main>
+  <script src="script.js"></script>
+<style>.xnav{position:fixed;right:14px;bottom:12px;display:flex;gap:6px;z-index:99;opacity:.35;transition:opacity .2s}.xnav:hover{opacity:1}.xnav button{font:600 15px Helvetica,Arial,sans-serif;width:38px;height:32px;border:1px solid #8c9ba5;border-radius:6px;background:#fff;color:#243d47;cursor:pointer}</style>
+<div class="xnav"><button type="button" aria-label="Previous step" onclick="prev()">&#8592;</button><button type="button" aria-label="Next step" onclick="next()">&#8594;</button></div>
+</body>
+</html>
